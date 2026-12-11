@@ -150,6 +150,9 @@ namespace placeviewer {
         const auto &segment = region.get(relChunkX, relChunkZ);
         if (!segment) return {};
 
+        const auto nearestTimestamp = segment->nearestSnapshotTimestamp(timestamp);
+        if (!nearestTimestamp) return {};
+
         const auto minY = zvcr::dimensionProperties(dimensionType).minY;
         const auto sectionCount = zvcr::dimensionSectionCount(dimensionType);
 
@@ -166,10 +169,10 @@ namespace placeviewer {
 
         mc::ByteBuf data;
         for (size_t sectionIndex = 0; sectionIndex < sectionCount; sectionIndex++) {
-            const auto &blockSection = segment->blockSections.sections[sectionIndex].snapshotFrom(timestamp);
+            const auto &blockSection = segment->blockSections.sections[sectionIndex].snapshotBefore(*nearestTimestamp);
             if (!blockSection) return {};
 
-            const auto &biomeSection = segment->biomeSections.sections[sectionIndex].snapshotFrom(timestamp).value_or(emptyBiomeSection);
+            const auto &biomeSection = segment->biomeSections.sections[sectionIndex].snapshotBefore(*nearestTimestamp).value_or(emptyBiomeSection);
 
             pc::WriteData<int16_t>(zvcr::SECTION_SIZE_BLOCKS, data);
             const auto blockPalette = writePalettedContainer<mc::anvil::Blocks>(*blockSection, data);
@@ -178,7 +181,7 @@ namespace placeviewer {
         pc::WriteData<pc::VarInt>(static_cast<int32_t>(data.size()), buffer);
         pc::WriteByteArray(data, buffer);
 
-        const auto &tileEntities = segment->tileEntities.snapshotFrom(timestamp).value_or(zvcr::TileEntityList{});
+        const auto &tileEntities = segment->tileEntities.snapshotBefore(*nearestTimestamp).value_or(zvcr::TileEntityList{});
         pc::WriteData<pc::VarInt>(static_cast<int32_t>(tileEntities.size()), buffer);
         for (const auto &[pos, tileEntity] : tileEntities) {
             pc::WriteData<uint8_t>(static_cast<uint8_t>((pos.x & 15) << 4 | pos.z & 15), buffer);
